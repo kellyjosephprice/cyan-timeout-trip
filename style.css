@@ -1,0 +1,136 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #cfe0e6;
+  font-family: "Courier New", ui-monospace, monospace;
+  color: #eafcff;
+}
+
+canvas { display: block; }
+
+#hint {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  background: rgba(10, 20, 24, 0.55);
+  padding: 18px 26px;
+  border-radius: 6px;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  text-shadow: 0 0 6px rgba(0,0,0,0.6);
+}
+#hint .small { opacity: 0.7; font-size: 0.8em; display: inline-block; margin-top: 8px; }
+#hint.hidden { display: none; }
+
+#gear {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(180, 230, 240, 0.4);
+  background: rgba(10, 24, 28, 0.55);
+  color: #d8f6ff;
+  font-size: 18px;
+  cursor: pointer;
+  z-index: 20;
+  backdrop-filter: blur(3px);
+}
+#gear:hover { background: rgba(10, 24, 28, 0.8); }
+
+#panel {
+  position: fixed;
+  right: 18px;
+  bottom: 68px;
+  width: 260px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: rgba(8, 18, 22, 0.72);
+  border: 1px solid rgba(180, 230, 240, 0.25);
+  backdrop-filter: blur(4px);
+  font-size: 13px;
+  z-index: 20;
+}
+#panel.hidden { display: none; }
+
+#panel .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  gap: 8px;
+}
+#panel .label { opacity: 0.65; letter-spacing: 0.03em; }
+#panel .rate-row { flex-wrap: wrap; }
+#panel input[type="range"] { flex: 1 1 auto; min-width: 90px; }
+#rateVal, #timerVal, #creditsVal, #localClock, #realClock, #modeVal {
+  color: #7fe8ff;
+  text-align: right;
+}
+
+#freeNotice {
+  color: #ff9d7f;
+  font-size: 11.5px;
+  margin: -2px 0 8px;
+  letter-spacing: 0.02em;
+}
+#freeNotice.hidden { display: none; }
+
+#timerPopup {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 20px 24px;
+  border-radius: 8px;
+  background: rgba(8, 18, 22, 0.85);
+  border: 1px solid rgba(180, 230, 240, 0.3);
+  backdrop-filter: blur(5px);
+  z-index: 30;
+  text-align: center;
+}
+#timerPopup.hidden { display: none; }
+.timerTitle { opacity: 0.75; margin-bottom: 10px; font-size: 13px; letter-spacing: 0.03em; }
+.timerInputs { font-size: 22px; letter-spacing: 0.05em; color: #d8f6ff; margin-bottom: 14px; }
+.timerInputs input {
+  width: 3em;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(180,230,240,0.3);
+  color: #eafcff;
+  font: inherit;
+  text-align: center;
+  border-radius: 4px;
+  padding: 2px 0;
+}
+.timerInputs span { margin: 0 8px 0 3px; opacity: 0.6; font-size: 0.7em; }
+.timerButtons button {
+  background: rgba(127, 232, 255, 0.12);
+  border: 1px solid rgba(180,230,240,0.35);
+  color: #eafcff;
+  font: inherit;
+  padding: 6px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  margin: 0 4px;
+}
+.timerButtons button:hover { background: rgba(127, 232, 255, 0.25); }
+
+#flash {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  transform: translate(-50%, 0);
+  background: rgba(255, 157, 127, 0.9);
+  color: #19100c;
+  padding: 10px 20px;
+  border-radius: 6px;
+  letter-spacing: 0.03em;
+  z-index: 40;
+}
+#flash.hidden { display: none; }

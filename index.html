@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>cyan timeout trip</title>
+<link rel="stylesheet" href="style.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+  <div id="hint">
+    click to step onto the glass<br />
+    <span class="small">WASD to walk &middot; mouse to look &middot; space to let go &middot; T for a timer</span>
+  </div>
+
+  <button id="gear" title="settings" aria-label="settings">⚙</button>
+
+  <div id="panel" class="hidden">
+    <div class="row"><span class="label">mode</span><span id="modeVal">auto</span></div>
+    <div class="row"><span class="label">credits</span><span id="creditsVal">1000</span></div>
+    <div class="row rate-row">
+      <span class="label">local rate</span>
+      <input id="rateSlider" type="range" min="0" max="6" step="1" value="0" />
+      <span id="rateVal">real time</span>
+    </div>
+    <div id="freeNotice" class="hidden">free tier &mdash; demand is high, time is crawling</div>
+    <div class="row"><span class="label">local time</span><span id="localClock">&mdash;</span></div>
+    <div class="row"><span class="label">real time</span><span id="realClock">&mdash;</span></div>
+    <div class="row"><span class="label">timer</span><span id="timerVal">off</span></div>
+  </div>
+
+  <div id="timerPopup" class="hidden">
+    <div class="timerTitle">wake me in (local time)</div>
+    <div class="timerInputs">
+      <input id="tH" type="number" min="0" max="999" value="0" /><span>h</span>
+      <input id="tM" type="number" min="0" max="59" value="0" /><span>m</span>
+      <input id="tS" type="number" min="0" max="59" value="0" /><span>s</span>
+    </div>
+    <div class="timerButtons">
+      <button id="timerSet">set</button>
+      <button id="timerClear">clear</button>
+      <button id="timerClose">close</button>
+    </div>
+  </div>
+
+  <div id="flash" class="hidden">your timer went off</div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
