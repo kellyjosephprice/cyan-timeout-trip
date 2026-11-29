@@ -254,11 +254,17 @@ function applyMovement(deltaSeconds) {
 // ---------------------------------------------------------------------------
 // Sim clock. Local time -- what you experience, how you walk -- always
 // moves at a plain, steady, never-crawling pace: it just mirrors the
-// actual time you've spent here. The slider doesn't touch that. What it
-// buys is dilation: the *outside world's* clock racing further and
-// further ahead of you per real second, the higher you push it, costing
-// credits per real second to sustain. Run out of credits and you're
-// simply held at real time (free, no dilation, never a crawl).
+// actual time you've spent here. The slider doesn't touch that.
+//
+// What it buys is how little the outside world races ahead of you: each
+// step's label is the fraction of the outside world's time you actually
+// get to keep pace with. Staying at true real time (no dilation at all)
+// is the premium option -- it costs the most, because it means nobody
+// out there has to wait on you. Letting the outside world rocket ahead
+// (1/1000, 1/5000, ...) is cheap, even free, because you're the one
+// losing touch with it. Run out of credits and you're dropped to the
+// free, most-dilated tier -- not throttled or slowed down, just set
+// adrift from the outside world for nothing.
 //
 // This runs on a 1Hz interval rather than requestAnimationFrame, so it
 // keeps advancing even while the tab is backgrounded -- which is rather
@@ -266,19 +272,21 @@ function applyMovement(deltaSeconds) {
 // ---------------------------------------------------------------------------
 
 const RATE_STEPS = [
-  { label: 'real time', mult: 1, cost: 0 },
-  { label: '2x', mult: 2, cost: 2 },
-  { label: '3x', mult: 3, cost: 3 },
-  { label: '10x', mult: 10, cost: 10 },
-  { label: '100x', mult: 100, cost: 100 },
-  { label: '1000x', mult: 1000, cost: 1000 },
-  { label: 'priority', mult: 5000, cost: 5000 },
+  { label: 'real time', mult: 1, cost: 5000 },
+  { label: '1/2', mult: 2, cost: 1000 },
+  { label: '1/3', mult: 3, cost: 100 },
+  { label: '1/10', mult: 10, cost: 10 },
+  { label: '1/100', mult: 100, cost: 3 },
+  { label: '1/1000', mult: 1000, cost: 2 },
+  { label: '1/5000', mult: 5000, cost: 0 },
 ];
+
+const FREE_RATE_INDEX = RATE_STEPS.findIndex((s) => s.cost === 0);
 
 const state = {
   credits: 1000,
   outOfCredits: false,
-  rateIndex: 0,
+  rateIndex: FREE_RATE_INDEX,
   localStartMs: Date.now(),
   localElapsedMs: 0,
   outsideStartMs: Date.now(),
@@ -321,8 +329,8 @@ function tickSimClock() {
     if (state.credits <= 0) {
       state.credits = 0;
       state.outOfCredits = true;
-      state.rateIndex = 0;
-      rateSlider.value = 0;
+      state.rateIndex = FREE_RATE_INDEX;
+      rateSlider.value = FREE_RATE_INDEX;
     }
   }
 
@@ -363,6 +371,7 @@ gear.addEventListener('click', () => panel.classList.toggle('hidden'));
 
 const rateSlider = document.getElementById('rateSlider');
 const rateVal = document.getElementById('rateVal');
+rateSlider.value = state.rateIndex;
 rateSlider.addEventListener('input', () => {
   state.rateIndex = Number(rateSlider.value);
   refreshPanel();

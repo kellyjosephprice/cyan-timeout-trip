@@ -28,27 +28,31 @@ Local time — how you walk, what you experience — never speeds up, slows
 down, or crawls. It just mirrors the actual time you spend here, always.
 That part is free and constant.
 
-What costs credits is the **outside world's clock**: the rate slider
-controls how much faster it races ahead of you per real second. You start
-with **1000 credits**:
+What costs credits is **staying close to the outside world's clock**.
+Each rate option is the fraction of real, outside time you actually keep
+pace with — and keeping that fraction close to 1 (real time, nobody out
+there waiting on you) is the expensive one. Letting it slip — the outside
+world racing away from you — is cheap, even free, because you're the one
+losing touch with it. You start with **1000 credits**:
 
 | rate | outside clock speed | cost |
 |---|---|---|
-| real time | 1x (no dilation) | free |
-| 2x | 2x | 2 credits/s |
-| 3x | 3x | 3 credits/s |
-| 10x | 10x | 10 credits/s |
-| 100x | 100x | 100 credits/s |
-| 1000x | 1000x | 1000 credits/s |
-| priority | 5000x | 5000 credits/s |
+| real time | 1x (no dilation) | 5000 credits/s |
+| 1/2 | 2x | 1000 credits/s |
+| 1/3 | 3x | 100 credits/s |
+| 1/10 | 10x | 10 credits/s |
+| 1/100 | 100x | 3 credits/s |
+| 1/1000 | 1000x | 2 credits/s |
+| 1/5000 | 5000x | free |
 
-So at "1000x", every real second you spend on the glass, the outside
+So at "1/1000", every real second you spend on the glass, the outside
 world's clock jumps forward 1000 seconds — your friend waits, and the
-world moves on, while you barely notice any time pass at all. Once
-credits hit zero you're simply held at real time (free, no dilation) —
-never a crawl, you just stop buying extra distance from the outside
-world. Reload the page to start over with a fresh 1000 credits (nothing
-is saved).
+world moves on, while you barely notice any time pass at all. You start
+on "1/5000", the free tier, same as the character in the book defaulting
+to whatever's cheapest. Run out of credits and you're dropped back to
+"1/5000" — not throttled or slowed down, just set adrift from the
+outside world for nothing. Reload the page to start over with a fresh
+1000 credits (nothing is saved).
 
 The timer you set with **T** counts down in real, local time — "wake me
 in 2 hours" means 2 real hours of the tab being open, regardless of the
