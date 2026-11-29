@@ -37,12 +37,12 @@ losing touch with it. You start with **1000 credits**:
 
 | rate | outside clock speed | cost |
 |---|---|---|
-| real time | 1x (no dilation) | 5000 credits/s |
-| 1/2 | 2x | 1000 credits/s |
-| 1/3 | 3x | 100 credits/s |
-| 1/10 | 10x | 10 credits/s |
-| 1/100 | 100x | 3 credits/s |
-| 1/1000 | 1000x | 2 credits/s |
+| real time | 1x (no dilation) | 1 credit/s |
+| 1/2 | 2x | 0.5 credits/s |
+| 1/3 | 3x | 0.33 credits/s |
+| 1/10 | 10x | 0.1 credits/s |
+| 1/100 | 100x | 0.01 credits/s |
+| 1/1000 | 1000x | 0.001 credits/s |
 | 1/5000 | 5000x | free |
 
 So at "1/1000", every real second you spend on the glass, the outside

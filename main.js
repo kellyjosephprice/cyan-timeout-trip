@@ -272,12 +272,12 @@ function applyMovement(deltaSeconds) {
 // ---------------------------------------------------------------------------
 
 const RATE_STEPS = [
-  { label: 'real time', mult: 1, cost: 5000 },
-  { label: '1/2', mult: 2, cost: 1000 },
-  { label: '1/3', mult: 3, cost: 100 },
-  { label: '1/10', mult: 10, cost: 10 },
-  { label: '1/100', mult: 100, cost: 3 },
-  { label: '1/1000', mult: 1000, cost: 2 },
+  { label: 'real time', mult: 1, cost: 1 },
+  { label: '1/2', mult: 2, cost: 1 / 2 },
+  { label: '1/3', mult: 3, cost: 1 / 3 },
+  { label: '1/10', mult: 10, cost: 1 / 10 },
+  { label: '1/100', mult: 100, cost: 1 / 100 },
+  { label: '1/1000', mult: 1000, cost: 1 / 1000 },
   { label: '1/5000', mult: 5000, cost: 0 },
 ];
 
