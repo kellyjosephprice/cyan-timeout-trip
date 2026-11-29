@@ -76,55 +76,37 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(scene, 0.02).texture;
 
 // ---------------------------------------------------------------------------
-// The building face: an endless grid of mirrored glass windows.
-// Rendered as a large plane that re-centers under the camera every frame,
-// with the texture offset compensating so the pattern never visibly jumps.
-// This keeps the illusion of infinity without ever needing huge geometry
-// or losing floating point precision.
+// The building face: a finite-width strip of mirrored glass windows
+// (PANE_COUNT_X panes across) that is endless only going up/down. The
+// plane re-centers under the camera along Z every frame, with the
+// texture's vertical offset compensating so the pattern never visibly
+// jumps -- infinite height without huge geometry or float precision loss.
+// Width is real and bounded, with a dark fascia strip marking each edge.
 // ---------------------------------------------------------------------------
 
-function makeWindowTexture() {
-  const size = 512;
+function makePaneTexture() {
+  const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
+  const mullion = 5;
 
   ctx.fillStyle = '#d7e6ea';
   ctx.fillRect(0, 0, size, size);
 
-  const cols = 8, rows = 6;
-  const cw = size / cols, rh = size / rows;
-  const mullion = 3;
+  ctx.fillStyle = 'rgb(201, 211, 216)';
+  ctx.fillRect(mullion, mullion, size - mullion * 2, size - mullion * 2);
 
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const x = c * cw, y = r * rh;
-      const shade = 0.9 + Math.sin(r * 12.9 + c * 7.3) * 0.015 + (Math.random() - 0.5) * 0.015;
-      const v = Math.floor(205 * shade);
-      ctx.fillStyle = `rgb(${v - 4}, ${v + 6}, ${v + 10})`;
-      ctx.fillRect(x + mullion, y + mullion, cw - mullion * 2, rh - mullion * 2);
+  const grad = ctx.createLinearGradient(0, 0, size, size);
+  grad.addColorStop(0, 'rgba(255,255,255,0.0)');
+  grad.addColorStop(0.5, 'rgba(255,255,255,0.12)');
+  grad.addColorStop(1, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(mullion, mullion, size - mullion * 2, size - mullion * 2);
 
-      // faint diagonal reflection streak on some panes
-      if ((r + c) % 5 === 0) {
-        const grad = ctx.createLinearGradient(x, y, x + cw, y + rh);
-        grad.addColorStop(0, 'rgba(255,255,255,0.0)');
-        grad.addColorStop(0.5, 'rgba(255,255,255,0.10)');
-        grad.addColorStop(1, 'rgba(255,255,255,0.0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(x + mullion, y + mullion, cw - mullion * 2, rh - mullion * 2);
-      }
-    }
-  }
-
-  // mullions (frame lines)
-  ctx.strokeStyle = 'rgba(70, 90, 95, 0.55)';
+  ctx.strokeStyle = 'rgba(70, 90, 95, 0.6)';
   ctx.lineWidth = mullion;
-  for (let c = 0; c <= cols; c++) {
-    ctx.beginPath(); ctx.moveTo(c * cw, 0); ctx.lineTo(c * cw, size); ctx.stroke();
-  }
-  for (let r = 0; r <= rows; r++) {
-    ctx.beginPath(); ctx.moveTo(0, r * rh); ctx.lineTo(size, r * rh); ctx.stroke();
-  }
+  ctx.strokeRect(mullion / 2, mullion / 2, size - mullion, size - mullion);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -132,12 +114,14 @@ function makeWindowTexture() {
   return tex;
 }
 
-const TILE_SIZE = 6; // world meters per texture tile
-const PLANE_SIZE = 1000;
-const REPEAT = PLANE_SIZE / TILE_SIZE;
+const PANE_COUNT_X = 16;     // finite width, in window panes
+const PANE_SIZE = 4;         // world meters per pane
+const FACE_WIDTH = PANE_COUNT_X * PANE_SIZE;
+const HALF_WIDTH = FACE_WIDTH / 2;
+const FACE_LENGTH = 2000;    // long enough to always fill the fog distance
 
-const windowTexture = makeWindowTexture();
-windowTexture.repeat.set(REPEAT, REPEAT);
+const windowTexture = makePaneTexture();
+windowTexture.repeat.set(PANE_COUNT_X, FACE_LENGTH / PANE_SIZE);
 
 const glassMaterial = new THREE.MeshStandardMaterial({
   map: windowTexture,
@@ -146,29 +130,36 @@ const glassMaterial = new THREE.MeshStandardMaterial({
   envMapIntensity: 1.3,
 });
 
-const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(PLANE_SIZE, PLANE_SIZE), glassMaterial);
+const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(FACE_WIDTH, FACE_LENGTH), glassMaterial);
 facePlane.rotation.x = -Math.PI / 2;
 scene.add(facePlane);
+
+const fasciaMaterial = new THREE.MeshStandardMaterial({ color: 0x33383a, metalness: 0.5, roughness: 0.5 });
+const fasciaGeo = new THREE.BoxGeometry(0.3, 400, FACE_LENGTH);
+const fasciaLeft = new THREE.Mesh(fasciaGeo, fasciaMaterial);
+fasciaLeft.position.set(-HALF_WIDTH - 0.15, 0, 0);
+const fasciaRight = new THREE.Mesh(fasciaGeo, fasciaMaterial);
+fasciaRight.position.set(HALF_WIDTH + 0.15, 0, 0);
+scene.add(fasciaLeft, fasciaRight);
 
 function mod1(x) {
   return x - Math.floor(x);
 }
 
 function updateInfiniteFace() {
-  facePlane.position.x = camera.position.x;
   facePlane.position.z = camera.position.z;
-  windowTexture.offset.x = mod1(camera.position.x / TILE_SIZE);
-  windowTexture.offset.y = mod1(-camera.position.z / TILE_SIZE);
+  fasciaLeft.position.z = camera.position.z;
+  fasciaRight.position.z = camera.position.z;
+  windowTexture.offset.y = mod1(-camera.position.z / PANE_SIZE);
 }
 
-// Periodically re-center the world origin under the camera so that
-// position values never grow large enough to lose float precision,
-// even across many real-world hours at high local-time multipliers.
+// Periodically re-center the world origin under the camera along Z so
+// that position values never grow large enough to lose float precision,
+// even across many real-world hours of walking.
 const RECENTER_THRESHOLD = 50000;
 function maybeRecenterWorld() {
-  if (Math.abs(camera.position.x) > RECENTER_THRESHOLD || Math.abs(camera.position.z) > RECENTER_THRESHOLD) {
-    camera.position.x = mod1(camera.position.x / TILE_SIZE) * TILE_SIZE;
-    camera.position.z = mod1(camera.position.z / TILE_SIZE) * TILE_SIZE;
+  if (Math.abs(camera.position.z) > RECENTER_THRESHOLD) {
+    camera.position.z = mod1(camera.position.z / PANE_SIZE) * PANE_SIZE;
   }
 }
 
@@ -179,8 +170,8 @@ function maybeRecenterWorld() {
 // ---------------------------------------------------------------------------
 
 const AUTOPILOT_AXIS = new THREE.Vector3(0, 0, -1);
-const AUTOPILOT_SPEED = 0.55; // m/s of *local* time
-const MANUAL_SPEED = 3.0;     // m/s of *local* time
+const AUTOPILOT_SPEED = 0.55; // m/s, always real-time -- never sped up or slowed down
+const MANUAL_SPEED = 3.0;     // m/s, always real-time
 
 let mode = 'auto'; // 'auto' | 'manual'
 let yaw = 0, pitch = 0;
@@ -228,11 +219,13 @@ document.addEventListener('mousemove', (e) => {
   pitch = Math.max(-limit, Math.min(limit, pitch));
 });
 
-function applyMovement(localDeltaSeconds) {
+const EDGE_MARGIN = 0.6;
+
+function applyMovement(deltaSeconds) {
   camera.rotation.y = yaw;
   camera.rotation.x = pitch;
 
-  if (localDeltaSeconds <= 0) return;
+  if (deltaSeconds <= 0) return;
 
   if (mode === 'manual' && (keys.w || keys.a || keys.s || keys.d)) {
     const yawQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
@@ -245,62 +238,57 @@ function applyMovement(localDeltaSeconds) {
     if (keys.d) move.add(right);
     if (keys.a) move.sub(right);
     if (move.lengthSq() > 0) {
-      move.normalize().multiplyScalar(MANUAL_SPEED * localDeltaSeconds);
+      move.normalize().multiplyScalar(MANUAL_SPEED * deltaSeconds);
       camera.position.add(move);
     }
   } else {
-    camera.position.addScaledVector(AUTOPILOT_AXIS, AUTOPILOT_SPEED * localDeltaSeconds);
+    camera.position.addScaledVector(AUTOPILOT_AXIS, AUTOPILOT_SPEED * deltaSeconds);
   }
+
+  camera.position.x = Math.max(-HALF_WIDTH + EDGE_MARGIN, Math.min(HALF_WIDTH - EDGE_MARGIN, camera.position.x));
 
   updateInfiniteFace();
   maybeRecenterWorld();
 }
 
 // ---------------------------------------------------------------------------
-// Sim clock: credits, local-time rate, and the timer all run on a 1Hz
-// interval rather than requestAnimationFrame, so they keep advancing even
-// while the tab is backgrounded -- which is rather the point of the thing.
+// Sim clock. Local time -- what you experience, how you walk -- always
+// moves at a plain, steady, never-crawling pace: it just mirrors the
+// actual time you've spent here. The slider doesn't touch that. What it
+// buys is dilation: the *outside world's* clock racing further and
+// further ahead of you per real second, the higher you push it, costing
+// credits per real second to sustain. Run out of credits and you're
+// simply held at real time (free, no dilation, never a crawl).
+//
+// This runs on a 1Hz interval rather than requestAnimationFrame, so it
+// keeps advancing even while the tab is backgrounded -- which is rather
+// the point of the thing.
 // ---------------------------------------------------------------------------
 
 const RATE_STEPS = [
-  { label: 'real time', mult: 1, cost: 1 },
+  { label: 'real time', mult: 1, cost: 0 },
   { label: '2x', mult: 2, cost: 2 },
   { label: '3x', mult: 3, cost: 3 },
   { label: '10x', mult: 10, cost: 10 },
   { label: '100x', mult: 100, cost: 100 },
   { label: '1000x', mult: 1000, cost: 1000 },
-  { label: 'priority', mult: 1000, cost: 5000 },
+  { label: 'priority', mult: 5000, cost: 5000 },
 ];
 
 const state = {
   credits: 1000,
-  freeTier: false,
+  outOfCredits: false,
   rateIndex: 0,
   localStartMs: Date.now(),
   localElapsedMs: 0,
-  loadFactor: 1,
+  outsideStartMs: Date.now(),
+  outsideElapsedMs: 0,
   timerActive: false,
   timerRemainingMs: 0,
 };
 
-// Slow, lazy drift representing network/compute demand. Only non-priority
-// tiers feel it, and it never fully stalls things.
-setInterval(() => {
-  state.loadFactor = 0.55 + Math.random() * 0.45;
-}, 4000);
-
 function currentStep() {
   return RATE_STEPS[state.rateIndex];
-}
-
-function effectiveLocalRate() {
-  if (state.freeTier) {
-    // Congested free tier: crawling and a little unpredictable.
-    return 0.04 + Math.sin(Date.now() / 5000) * 0.02 + Math.random() * 0.03;
-  }
-  const step = currentStep();
-  const load = step.label === 'priority' ? 1 : state.loadFactor;
-  return step.mult * load;
 }
 
 function fmtDuration(ms) {
@@ -313,26 +301,28 @@ function fmtDuration(ms) {
 }
 
 function tickSimClock() {
-  const rate = effectiveLocalRate();
-  const localDeltaMs = rate * 1000;
-
-  state.localElapsedMs += localDeltaMs;
-
-  if (!state.freeTier) {
-    const step = currentStep();
-    state.credits -= step.cost;
-    if (state.credits <= 0) {
-      state.credits = 0;
-      state.freeTier = true;
-    }
-  }
+  const deltaMs = 1000;
+  state.localElapsedMs += deltaMs;
 
   if (state.timerActive) {
-    state.timerRemainingMs -= localDeltaMs;
+    state.timerRemainingMs -= deltaMs;
     if (state.timerRemainingMs <= 0) {
       state.timerRemainingMs = 0;
       state.timerActive = false;
       fireTimerAlarm();
+    }
+  }
+
+  const step = currentStep();
+  state.outsideElapsedMs += deltaMs * step.mult;
+
+  if (step.cost > 0 && !state.outOfCredits) {
+    state.credits -= step.cost;
+    if (state.credits <= 0) {
+      state.credits = 0;
+      state.outOfCredits = true;
+      state.rateIndex = 0;
+      rateSlider.value = 0;
     }
   }
 
@@ -381,19 +371,18 @@ rateSlider.addEventListener('input', () => {
 function refreshPanel() {
   document.getElementById('creditsVal').textContent = Math.round(state.credits);
   rateVal.textContent = currentStep().label;
-  rateSlider.disabled = state.freeTier;
-  document.getElementById('freeNotice').classList.toggle('hidden', !state.freeTier);
+  rateSlider.disabled = state.outOfCredits;
+  document.getElementById('freeNotice').classList.toggle('hidden', !state.outOfCredits);
 
-  document.getElementById('localClock').textContent =
-    new Date(state.localStartMs + state.localElapsedMs).toLocaleString();
-  document.getElementById('realClock').textContent = new Date().toLocaleString();
+  document.getElementById('localClock').textContent = fmtDuration(state.localElapsedMs);
+  document.getElementById('realClock').textContent =
+    new Date(state.outsideStartMs + state.outsideElapsedMs).toLocaleString();
 
   document.getElementById('timerVal').textContent = state.timerActive
     ? fmtDuration(state.timerRemainingMs)
     : 'off';
 }
 refreshPanel();
-setInterval(() => { document.getElementById('realClock').textContent = new Date().toLocaleString(); }, 1000);
 
 // Timer popup (T key)
 const timerPopup = document.getElementById('timerPopup');
@@ -432,9 +421,7 @@ document.getElementById('timerClose').addEventListener('click', hideTimerPopup);
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
-  const realDelta = clock.getDelta();
-  const localDeltaSeconds = realDelta * effectiveLocalRate();
-  applyMovement(localDeltaSeconds);
+  applyMovement(clock.getDelta());
   renderer.render(scene, camera);
 }
 updateInfiniteFace();

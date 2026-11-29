@@ -24,30 +24,35 @@ npx serve .
 
 ## The credit system
 
-You start with **1000 credits**. The local-time rate slider controls how
-fast simulated time passes relative to real time, and costs credits per
-real second to sustain:
+Local time — how you walk, what you experience — never speeds up, slows
+down, or crawls. It just mirrors the actual time you spend here, always.
+That part is free and constant.
 
-| rate | cost |
-|---|---|
-| real time | 1 credit/s |
-| 2x | 2 credits/s |
-| 3x | 3 credits/s |
-| 10x | 10 credits/s |
-| 100x | 100 credits/s |
-| 1000x | 1000 credits/s |
-| priority | 5000 credits/s (immune to demand slowdowns) |
+What costs credits is the **outside world's clock**: the rate slider
+controls how much faster it races ahead of you per real second. You start
+with **1000 credits**:
 
-Every tier except *priority* is also subject to a slowly drifting "demand"
-factor, so the same rate can feel a little faster or slower minute to
-minute. Once credits hit zero you're bumped to the free tier: no further
-cost, but local time crawls along at a tiny, uneven fraction of real time —
-exactly the trap the character in the book is in. Reload the page to start
-over with a fresh 1000 credits (nothing is saved).
+| rate | outside clock speed | cost |
+|---|---|---|
+| real time | 1x (no dilation) | free |
+| 2x | 2x | 2 credits/s |
+| 3x | 3x | 3 credits/s |
+| 10x | 10x | 10 credits/s |
+| 100x | 100x | 100 credits/s |
+| 1000x | 1000x | 1000 credits/s |
+| priority | 5000x | 5000 credits/s |
 
-The timer you set with **T** counts down in *local* time, so if you're
-stuck on the free tier, a "wake me in 2 hours" timer could take weeks of
-real time to go off.
+So at "1000x", every real second you spend on the glass, the outside
+world's clock jumps forward 1000 seconds — your friend waits, and the
+world moves on, while you barely notice any time pass at all. Once
+credits hit zero you're simply held at real time (free, no dilation) —
+never a crawl, you just stop buying extra distance from the outside
+world. Reload the page to start over with a fresh 1000 credits (nothing
+is saved).
+
+The timer you set with **T** counts down in real, local time — "wake me
+in 2 hours" means 2 real hours of the tab being open, regardless of the
+slider.
 
 ## Deploying
 
