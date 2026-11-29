@@ -18,7 +18,7 @@ npx serve .
 - **Mouse** — look around (click once to lock the pointer)
 - **WASD** — walk, relative to where you're looking (switches to manual mode)
 - **Space** — let go and drift back into autopilot, climbing steadily "toward the sky"
-- **T** — open a timer, set in local time, to wake yourself
+- **T** — open a timer (wake yourself after some real/local duration)
 - **Gear icon** (bottom right) — the only persistent UI; expand it for mode,
   credits, the local-time rate slider, the local clock, and the real clock
 
@@ -43,16 +43,18 @@ losing touch with it. You start with **1000 credits**:
 | 1/10 | 10x | 0.1 credits/s |
 | 1/100 | 100x | 0.01 credits/s |
 | 1/1000 | 1000x | 0.001 credits/s |
-| 1/5000 | 5000x | free |
+| priority | somewhere between 5000x and 1,000,000x, re-rolled every second | free |
 
 So at "1/1000", every real second you spend on the glass, the outside
 world's clock jumps forward 1000 seconds — your friend waits, and the
-world moves on, while you barely notice any time pass at all. You start
-on "1/5000", the free tier, same as the character in the book defaulting
-to whatever's cheapest. Run out of credits and you're dropped back to
-"1/5000" — not throttled or slowed down, just set adrift from the
-outside world for nothing. Reload the page to start over with a fresh
-1000 credits (nothing is saved).
+world moves on, while you barely notice any time pass at all. The bottom
+tier doesn't show you a rate — it's labeled "priority" (it is not), and
+its real dilation is an unannounced, unpredictable number between 5000x
+and 1,000,000x, picked fresh every second. You start there, same as the
+character in the book defaulting to whatever's cheapest, and running out
+of credits drops you right back to it — not throttled or slowed down,
+just set adrift from the outside world for nothing. Reload the page to
+start over with a fresh 1000 credits (nothing is saved).
 
 The timer you set with **T** counts down in real, local time — "wake me
 in 2 hours" means 2 real hours of the tab being open, regardless of the

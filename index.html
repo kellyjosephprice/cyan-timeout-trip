@@ -27,28 +27,20 @@
     <div class="row"><span class="label">mode</span><span id="modeVal">auto</span></div>
     <div class="row"><span class="label">credits</span><span id="creditsVal">1000</span></div>
     <div class="row rate-row">
-      <span class="label">outside rate</span>
+      <span class="label">compute tier</span>
       <input id="rateSlider" type="range" min="0" max="6" step="1" value="6" />
-      <span id="rateVal">1/5000</span>
+      <span id="rateVal">priority</span>
     </div>
-    <div id="freeNotice" class="hidden">out of credits &mdash; dropped to 1/5000 until you reload</div>
-    <div class="row"><span class="label">local time spent</span><span id="localClock">&mdash;</span></div>
-    <div class="row"><span class="label">outside world clock</span><span id="realClock">&mdash;</span></div>
-    <div class="row"><span class="label">timer</span><span id="timerVal">off</span></div>
+    <div id="freeNotice" class="hidden">out of credits &mdash; dropped to priority until you reload</div>
+    <div class="row"><span class="label">local time</span><span id="localClock">&mdash;</span></div>
+    <div class="row"><span class="label">world clock</span><span id="realClock">&mdash;</span></div>
+    <div class="row"><span class="label">timer</span><span id="timerVal">not set</span></div>
   </div>
 
   <div id="timerPopup" class="hidden">
-    <div class="timerTitle">wake me in (local time)</div>
-    <div class="timerInputs">
-      <input id="tH" type="number" min="0" max="999" value="0" /><span>h</span>
-      <input id="tM" type="number" min="0" max="59" value="0" /><span>m</span>
-      <input id="tS" type="number" min="0" max="59" value="0" /><span>s</span>
-    </div>
-    <div class="timerButtons">
-      <button id="timerSet">set</button>
-      <button id="timerClear">clear</button>
-      <button id="timerClose">close</button>
-    </div>
+    <div class="timerTitle">wake me in</div>
+    <input id="tTime" type="time" value="23:59" />
+    <button id="timerSet">set</button>
   </div>
 
   <div id="flash" class="hidden">your timer went off</div>

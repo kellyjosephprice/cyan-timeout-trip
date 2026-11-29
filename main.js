@@ -81,7 +81,8 @@ scene.environment = pmrem.fromScene(scene, 0.02).texture;
 // plane re-centers under the camera along Z every frame, with the
 // texture's vertical offset compensating so the pattern never visibly
 // jumps -- infinite height without huge geometry or float precision loss.
-// Width is real and bounded, with a dark fascia strip marking each edge.
+// Width is real and bounded (you just can't walk past its edge), but
+// there's no visible wall there -- past the edge is only the sky.
 // ---------------------------------------------------------------------------
 
 function makePaneTexture() {
@@ -134,22 +135,12 @@ const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(FACE_WIDTH, FACE_LENGTH
 facePlane.rotation.x = -Math.PI / 2;
 scene.add(facePlane);
 
-const fasciaMaterial = new THREE.MeshStandardMaterial({ color: 0x33383a, metalness: 0.5, roughness: 0.5 });
-const fasciaGeo = new THREE.BoxGeometry(0.3, 400, FACE_LENGTH);
-const fasciaLeft = new THREE.Mesh(fasciaGeo, fasciaMaterial);
-fasciaLeft.position.set(-HALF_WIDTH - 0.15, 0, 0);
-const fasciaRight = new THREE.Mesh(fasciaGeo, fasciaMaterial);
-fasciaRight.position.set(HALF_WIDTH + 0.15, 0, 0);
-scene.add(fasciaLeft, fasciaRight);
-
 function mod1(x) {
   return x - Math.floor(x);
 }
 
 function updateInfiniteFace() {
   facePlane.position.z = camera.position.z;
-  fasciaLeft.position.z = camera.position.z;
-  fasciaRight.position.z = camera.position.z;
   windowTexture.offset.y = mod1(-camera.position.z / PANE_SIZE);
 }
 
@@ -165,8 +156,10 @@ function maybeRecenterWorld() {
 
 // ---------------------------------------------------------------------------
 // Movement: autopilot drifts along a fixed world axis ("toward the sky").
-// Any WASD press switches to manual, relative-to-look movement.
-// Space always returns to autopilot. Mouse look works in both modes.
+// Any WASD press switches to manual, relative-to-look movement, which
+// stops the autopilot drift entirely -- you stand still if you let go
+// of all keys, you don't coast. Space always returns to autopilot.
+// Mouse look works in both modes.
 // ---------------------------------------------------------------------------
 
 const AUTOPILOT_AXIS = new THREE.Vector3(0, 0, -1);
@@ -227,7 +220,7 @@ function applyMovement(deltaSeconds) {
 
   if (deltaSeconds <= 0) return;
 
-  if (mode === 'manual' && (keys.w || keys.a || keys.s || keys.d)) {
+  if (mode === 'manual') {
     const yawQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(yawQuat);
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(yawQuat);
@@ -241,6 +234,7 @@ function applyMovement(deltaSeconds) {
       move.normalize().multiplyScalar(MANUAL_SPEED * deltaSeconds);
       camera.position.add(move);
     }
+    // no keys held: you simply stand still, autopilot stays off
   } else {
     camera.position.addScaledVector(AUTOPILOT_AXIS, AUTOPILOT_SPEED * deltaSeconds);
   }
@@ -261,10 +255,10 @@ function applyMovement(deltaSeconds) {
 // get to keep pace with. Staying at true real time (no dilation at all)
 // is the premium option -- it costs the most, because it means nobody
 // out there has to wait on you. Letting the outside world rocket ahead
-// (1/1000, 1/5000, ...) is cheap, even free, because you're the one
-// losing touch with it. Run out of credits and you're dropped to the
-// free, most-dilated tier -- not throttled or slowed down, just set
-// adrift from the outside world for nothing.
+// is cheap, down to free at the bottom. That free tier doesn't show a
+// rate at all -- it's labeled "priority", and its actual dilation is an
+// unannounced, unpredictable number somewhere between 1/5000 and
+// 1/1000000 every tick. You're never told which you're getting.
 //
 // This runs on a 1Hz interval rather than requestAnimationFrame, so it
 // keeps advancing even while the tab is backgrounded -- which is rather
@@ -278,10 +272,22 @@ const RATE_STEPS = [
   { label: '1/10', mult: 10, cost: 1 / 10 },
   { label: '1/100', mult: 100, cost: 1 / 100 },
   { label: '1/1000', mult: 1000, cost: 1 / 1000 },
-  { label: '1/5000', mult: 5000, cost: 0 },
+  { label: 'priority', cost: 0, variable: true, minMult: 5000, maxMult: 1000000 },
 ];
 
 const FREE_RATE_INDEX = RATE_STEPS.findIndex((s) => s.cost === 0);
+
+// Log-uniform so the whole 5000..1,000,000 range gets sampled evenly
+// across its orders of magnitude, instead of almost always landing
+// near the top.
+function sampleVariableMult(step) {
+  const t = Math.random();
+  return step.minMult * Math.pow(step.maxMult / step.minMult, t);
+}
+
+function currentMultiplier(step) {
+  return step.variable ? sampleVariableMult(step) : step.mult;
+}
 
 const state = {
   credits: 1000,
@@ -322,7 +328,7 @@ function tickSimClock() {
   }
 
   const step = currentStep();
-  state.outsideElapsedMs += deltaMs * step.mult;
+  state.outsideElapsedMs += deltaMs * currentMultiplier(step);
 
   if (step.cost > 0 && !state.outOfCredits) {
     state.credits -= step.cost;
@@ -377,8 +383,12 @@ rateSlider.addEventListener('input', () => {
   refreshPanel();
 });
 
+const LOW_CREDITS_THRESHOLD = 50;
+
 function refreshPanel() {
-  document.getElementById('creditsVal').textContent = Math.round(state.credits);
+  const creditsEl = document.getElementById('creditsVal');
+  creditsEl.textContent = Math.round(state.credits);
+  creditsEl.classList.toggle('low', state.credits > 0 && state.credits < LOW_CREDITS_THRESHOLD);
   rateVal.textContent = currentStep().label;
   rateSlider.disabled = state.outOfCredits;
   document.getElementById('freeNotice').classList.toggle('hidden', !state.outOfCredits);
@@ -389,7 +399,7 @@ function refreshPanel() {
 
   document.getElementById('timerVal').textContent = state.timerActive
     ? fmtDuration(state.timerRemainingMs)
-    : 'off';
+    : 'not set';
 }
 refreshPanel();
 
@@ -402,25 +412,13 @@ document.getElementById('timerSet').addEventListener('click', () => {
   if ('Notification' in window && Notification.permission === 'default') {
     Notification.requestPermission();
   }
-  const h = Number(document.getElementById('tH').value) || 0;
-  const m = Number(document.getElementById('tM').value) || 0;
-  const s = Number(document.getElementById('tS').value) || 0;
-  const totalMs = ((h * 3600) + (m * 60) + s) * 1000;
-  if (totalMs > 0) {
-    state.timerActive = true;
-    state.timerRemainingMs = totalMs;
-  } else {
-    state.timerActive = false;
-  }
+  const [h, m] = document.getElementById('tTime').value.split(':').map(Number);
+  const totalMs = ((h || 0) * 3600 + (m || 0) * 60) * 1000;
+  state.timerActive = totalMs > 0;
+  state.timerRemainingMs = totalMs;
   refreshPanel();
   hideTimerPopup();
 });
-document.getElementById('timerClear').addEventListener('click', () => {
-  state.timerActive = false;
-  state.timerRemainingMs = 0;
-  refreshPanel();
-});
-document.getElementById('timerClose').addEventListener('click', hideTimerPopup);
 
 // ---------------------------------------------------------------------------
 // Render loop: visuals only. The sim clock above keeps running even when
