@@ -393,7 +393,8 @@ function refreshPanel() {
   rateSlider.disabled = state.outOfCredits;
   document.getElementById('freeNotice').classList.toggle('hidden', !state.outOfCredits);
 
-  document.getElementById('localClock').textContent = fmtDuration(state.localElapsedMs);
+  document.getElementById('localClock').textContent =
+    new Date(state.localStartMs + state.localElapsedMs).toLocaleString();
   document.getElementById('realClock').textContent =
     new Date(state.outsideStartMs + state.outsideElapsedMs).toLocaleString();
 
