@@ -34,9 +34,12 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.55, // strength
-  0.4,  // radius
-  0.86  // threshold -- only the brightest pixels (sun, hot glints) bloom
+  0.45, // strength
+  0.35, // radius
+  0.97  // threshold -- high on purpose: this scene is pale almost
+        // everywhere (sky, fog, clouds, glass), so a lower threshold
+        // caught all of that too and bloomed the whole picture into a
+        // wash instead of just the sun and sharpest glints.
 );
 composer.addPass(bloomPass);
 
@@ -120,13 +123,15 @@ function makeSky() {
         vec3 col = mix(horizon, top, h);
 
         // Cloud band: hugs the horizon, clears out toward the zenith.
+        // Shaded (not just a flat pale cutout) so it reads as cloud
+        // form, not a blown-out white patch.
         float band = smoothstep(-0.05, 0.15, dir.y) * (1.0 - smoothstep(0.35, 0.9, dir.y));
         float denom = 0.75 + 0.5 * dir.y;
         vec2 cloudUV = dir.xz / denom * 1.6;
         float n = fbm(cloudUV);
-        n = smoothstep(0.45, 0.78, n);
-        vec3 cloudColor = mix(vec3(0.90, 0.93, 0.94), vec3(1.0, 1.0, 1.0), n);
-        col = mix(col, cloudColor, n * band * 0.85);
+        float shape = smoothstep(0.45, 0.78, n);
+        vec3 cloudColor = mix(vec3(0.60, 0.65, 0.68), vec3(0.87, 0.89, 0.90), n);
+        col = mix(col, cloudColor, shape * band * 0.85);
 
         // Sun: a small sharp disc plus a soft corona.
         float sunDot = dot(dir, normalize(sunDir));
@@ -269,9 +274,6 @@ const cloudWallMaterial = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
   side: THREE.DoubleSide,
-  uniforms: {
-    cloudColor: { value: new THREE.Color(0xf3f7f8) },
-  },
   vertexShader: `
     varying vec2 vUv;
     void main() {
@@ -281,15 +283,18 @@ const cloudWallMaterial = new THREE.ShaderMaterial({
   `,
   fragmentShader: `
     varying vec2 vUv;
-    uniform vec3 cloudColor;
     ${NOISE_GLSL}
     void main() {
       vec2 p = vUv * vec2(5.0, 4.0);
       float n = fbm(p);
-      n = smoothstep(0.3, 0.75, n);
+      float shape = smoothstep(0.3, 0.75, n);
+      // Shaded, not a flat tint -- darker in the troughs, lighter on
+      // top, so it reads as cloud form rather than a pale blown-out
+      // sheet.
+      vec3 col = mix(vec3(0.46, 0.51, 0.53), vec3(0.78, 0.81, 0.82), n);
       float edgeFade = smoothstep(0.0, 0.2, vUv.y) * smoothstep(1.0, 0.75, vUv.y);
-      float alpha = n * edgeFade;
-      gl_FragColor = vec4(cloudColor, alpha * 0.92);
+      float alpha = shape * edgeFade;
+      gl_FragColor = vec4(col, alpha * 0.85);
     }
   `,
 });
@@ -360,7 +365,11 @@ function setMode(next) {
   document.getElementById('modeVal').textContent = mode;
 }
 
-document.body.addEventListener('click', () => {
+// Bound to the canvas itself, not document.body -- the settings panel,
+// gear, and timer popup are separate overlay elements, not descendants
+// of the canvas, so clicking them never reaches this listener. Clicking
+// the actual 3D view is the only thing that (re-)locks the pointer.
+renderer.domElement.addEventListener('click', () => {
   if (document.pointerLockElement !== document.body) {
     document.body.requestPointerLock();
   }
