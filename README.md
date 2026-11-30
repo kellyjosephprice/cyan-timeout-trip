@@ -13,6 +13,16 @@ GitHub Pages URL once deployed.
 npx serve .
 ```
 
+## Visuals
+
+The sky (gradient, procedural clouds, sun) is drawn once into a cube map
+and used as the glass's reflection, instead of the usual blurred/
+pre-filtered environment map — since the surface is meant to read as a
+near-perfect mirror, a sharp, one-time "real" reflection looks better
+than a softened approximation, and costs nothing extra per frame since
+the sky never changes. The window mullions carry a normal map so they
+catch specular light as a beveled frame, not just a flat dark line.
+
 ## Controls
 
 - **Mouse** — look around (click once to lock the pointer)

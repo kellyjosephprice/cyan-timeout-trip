@@ -30,18 +30,25 @@ window.addEventListener('resize', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Featureless sky dome (no texture, just a vertical gradient) + matching fog
-// so there is nothing in the distance to judge altitude or progress by.
+// Sky dome: a gradient plus a procedural cloud band and a sun disc, all
+// static (baked once, nothing here animates). Clouds are concentrated
+// near the horizon and thin out toward the zenith, so looking straight
+// up "toward the sky" -- the climb direction -- still stays relatively
+// clear and hard to judge altitude from, while looking around gives you
+// something real to get your bearings by.
 // ---------------------------------------------------------------------------
 
+const SUN_DIR = new THREE.Vector3(0.35, 0.55, -0.3).normalize();
+
 function makeSky() {
-  const geo = new THREE.SphereGeometry(2000, 24, 16);
+  const geo = new THREE.SphereGeometry(2000, 48, 32);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     fog: false,
     uniforms: {
       top: { value: new THREE.Color(0xaed4e0) },
       horizon: { value: HORIZON_COLOR },
+      sunDir: { value: SUN_DIR },
     },
     vertexShader: `
       varying vec3 vPos;
@@ -54,9 +61,57 @@ function makeSky() {
       varying vec3 vPos;
       uniform vec3 top;
       uniform vec3 horizon;
+      uniform vec3 sunDir;
+
+      float hash(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        float a = hash(i);
+        float b = hash(i + vec2(1.0, 0.0));
+        float c = hash(i + vec2(0.0, 1.0));
+        float d = hash(i + vec2(1.0, 1.0));
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float amp = 0.5;
+        for (int i = 0; i < 5; i++) {
+          v += amp * noise(p);
+          p *= 2.02;
+          amp *= 0.5;
+        }
+        return v;
+      }
+
       void main() {
-        float h = clamp(normalize(vPos).y * 1.6 + 0.15, 0.0, 1.0);
-        gl_FragColor = vec4(mix(horizon, top, h), 1.0);
+        vec3 dir = normalize(vPos);
+        float h = clamp(dir.y * 1.6 + 0.15, 0.0, 1.0);
+        vec3 col = mix(horizon, top, h);
+
+        // Cloud band: hugs the horizon, clears out toward the zenith.
+        float band = smoothstep(-0.05, 0.15, dir.y) * (1.0 - smoothstep(0.35, 0.9, dir.y));
+        float denom = 0.75 + 0.5 * dir.y;
+        vec2 cloudUV = dir.xz / denom * 1.6;
+        float n = fbm(cloudUV);
+        n = smoothstep(0.45, 0.78, n);
+        vec3 cloudColor = mix(vec3(0.90, 0.93, 0.94), vec3(1.0, 1.0, 1.0), n);
+        col = mix(col, cloudColor, n * band * 0.85);
+
+        // Sun: a small sharp disc plus a soft corona.
+        float sunDot = dot(dir, normalize(sunDir));
+        float corona = pow(max(sunDot, 0.0), 300.0) * 0.6 + pow(max(sunDot, 0.0), 12.0) * 0.1;
+        float disc = smoothstep(0.9996, 0.9999, sunDot);
+        vec3 sunColor = vec3(1.0, 0.95, 0.82);
+        col += sunColor * corona;
+        col = mix(col, sunColor, disc);
+
+        gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
@@ -64,16 +119,24 @@ function makeSky() {
 }
 scene.add(makeSky());
 
-// Soft, flat light -- an overcast, featureless day. No hard shadows.
-scene.add(new THREE.HemisphereLight(0xaed4e0, 0xcfd8d2, 0.9));
-const sun = new THREE.DirectionalLight(0xffffff, 0.35);
-sun.position.set(200, 400, -100);
+// Soft fill light plus a warm directional sun, aimed to match the sun
+// disc drawn in the sky shader above so the glass's specular highlight
+// lines up with where the sun actually looks like it is.
+scene.add(new THREE.HemisphereLight(0xaed4e0, 0xcfd8d2, 0.7));
+const sun = new THREE.DirectionalLight(0xfff3e0, 1.2);
+sun.position.copy(SUN_DIR).multiplyScalar(600);
 scene.add(sun);
 
-// A simple environment map (rendered from the sky dome) so the glass has
-// something believable to reflect.
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(scene, 0.02).texture;
+// A real-time (but one-time-baked, since the sky never changes) cube
+// reflection, instead of a pre-filtered PMREM map -- sharper and higher
+// definition, since the glass is nearly a perfect mirror.
+const cubeRenderTarget = new THREE.WebGLCubeRenderTarget(1024, {
+  generateMipmaps: true,
+  minFilter: THREE.LinearMipmapLinearFilter,
+});
+const cubeCamera = new THREE.CubeCamera(1, 3000, cubeRenderTarget);
+cubeCamera.update(renderer, scene);
+scene.environment = cubeRenderTarget.texture;
 
 // ---------------------------------------------------------------------------
 // The building face: a finite-width strip of mirrored glass windows
@@ -85,27 +148,21 @@ scene.environment = pmrem.fromScene(scene, 0.02).texture;
 // there's no visible wall there -- past the edge is only the sky.
 // ---------------------------------------------------------------------------
 
-function makePaneTexture() {
-  const size = 128;
+const PANE_TEX_SIZE = 256;
+const PANE_MULLION_PX = 10;
+
+function makePaneTexture(size, mullion) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
-  const mullion = 5;
 
-  ctx.fillStyle = '#d7e6ea';
+  ctx.fillStyle = '#cfe0e3';
   ctx.fillRect(0, 0, size, size);
 
-  ctx.fillStyle = 'rgb(201, 211, 216)';
+  ctx.fillStyle = 'rgb(196, 207, 211)';
   ctx.fillRect(mullion, mullion, size - mullion * 2, size - mullion * 2);
 
-  const grad = ctx.createLinearGradient(0, 0, size, size);
-  grad.addColorStop(0, 'rgba(255,255,255,0.0)');
-  grad.addColorStop(0.5, 'rgba(255,255,255,0.12)');
-  grad.addColorStop(1, 'rgba(255,255,255,0.0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(mullion, mullion, size - mullion * 2, size - mullion * 2);
-
-  ctx.strokeStyle = 'rgba(70, 90, 95, 0.6)';
+  ctx.strokeStyle = 'rgba(35, 48, 52, 0.85)';
   ctx.lineWidth = mullion;
   ctx.strokeRect(mullion / 2, mullion / 2, size - mullion, size - mullion);
 
@@ -115,20 +172,62 @@ function makePaneTexture() {
   return tex;
 }
 
+// A normal map for the mullion frame, so the window edges catch real
+// specular light as a beveled metal strip instead of just being a flat
+// dark line -- this is what makes the edges read as crisp.
+function makePaneNormalMap(size, mullion) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dMinX = Math.min(x, size - 1 - x);
+      const dMinY = Math.min(y, size - 1 - y);
+      let nx = 0, ny = 0;
+      if (dMinX < mullion) {
+        nx += (x < size - 1 - x ? -1 : 1) * (1 - dMinX / mullion);
+      }
+      if (dMinY < mullion) {
+        ny += (y < size - 1 - y ? -1 : 1) * (1 - dMinY / mullion);
+      }
+      nx *= 0.6; ny *= 0.6;
+      const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+
+      const i = (y * size + x) * 4;
+      img.data[i + 0] = Math.round((nx * 0.5 + 0.5) * 255);
+      img.data[i + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      img.data[i + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      img.data[i + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
 const PANE_COUNT_X = 16;     // finite width, in window panes
 const PANE_SIZE = 4;         // world meters per pane
 const FACE_WIDTH = PANE_COUNT_X * PANE_SIZE;
 const HALF_WIDTH = FACE_WIDTH / 2;
 const FACE_LENGTH = 2000;    // long enough to always fill the fog distance
 
-const windowTexture = makePaneTexture();
+const windowTexture = makePaneTexture(PANE_TEX_SIZE, PANE_MULLION_PX);
 windowTexture.repeat.set(PANE_COUNT_X, FACE_LENGTH / PANE_SIZE);
+
+const windowNormalMap = makePaneNormalMap(PANE_TEX_SIZE, PANE_MULLION_PX);
+windowNormalMap.repeat.copy(windowTexture.repeat);
 
 const glassMaterial = new THREE.MeshStandardMaterial({
   map: windowTexture,
-  metalness: 0.92,
-  roughness: 0.18,
-  envMapIntensity: 1.3,
+  normalMap: windowNormalMap,
+  normalScale: new THREE.Vector2(0.8, 0.8),
+  metalness: 0.95,
+  roughness: 0.08,
+  envMapIntensity: 1.4,
 });
 
 const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(FACE_WIDTH, FACE_LENGTH), glassMaterial);
@@ -141,7 +240,9 @@ function mod1(x) {
 
 function updateInfiniteFace() {
   facePlane.position.z = camera.position.z;
-  windowTexture.offset.y = mod1(-camera.position.z / PANE_SIZE);
+  const offsetY = mod1(-camera.position.z / PANE_SIZE);
+  windowTexture.offset.y = offsetY;
+  windowNormalMap.offset.y = offsetY;
 }
 
 // Periodically re-center the world origin under the camera along Z so
