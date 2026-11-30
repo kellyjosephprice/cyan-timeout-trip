@@ -34,8 +34,8 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.45, // strength
-  0.35, // radius
+  0.3,  // strength
+  0.25, // radius
   0.97  // threshold -- high on purpose: this scene is pale almost
         // everywhere (sky, fog, clouds, glass), so a lower threshold
         // caught all of that too and bloomed the whole picture into a
@@ -153,7 +153,7 @@ scene.add(makeSky());
 // disc drawn in the sky shader above so the glass's specular highlight
 // lines up with where the sun actually looks like it is.
 scene.add(new THREE.HemisphereLight(0xaed4e0, 0xcfd8d2, 0.7));
-const sun = new THREE.DirectionalLight(0xfff3e0, 1.2);
+const sun = new THREE.DirectionalLight(0xfff3e0, 0.6);
 sun.position.copy(SUN_DIR).multiplyScalar(600);
 scene.add(sun);
 
@@ -254,10 +254,15 @@ windowNormalMap.repeat.copy(windowTexture.repeat);
 const glassMaterial = new THREE.MeshStandardMaterial({
   map: windowTexture,
   normalMap: windowNormalMap,
-  normalScale: new THREE.Vector2(0.8, 0.8),
+  // Both of these were pushed too far: near-zero roughness plus a
+  // strong normal map meant the sun's reflection didn't stay a small
+  // glint -- it smeared into bright streaks the whole length of every
+  // mullion line that happened to catch the angle, which bloom then
+  // blew out into a screen-wide white cross.
+  normalScale: new THREE.Vector2(0.18, 0.18),
   metalness: 0.95,
-  roughness: 0.08,
-  envMapIntensity: 1.4,
+  roughness: 0.22,
+  envMapIntensity: 1.0,
 });
 
 const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(FACE_WIDTH, FACE_LENGTH), glassMaterial);
