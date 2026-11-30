@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 // ---------------------------------------------------------------------------
 // Scene / renderer
@@ -23,10 +26,26 @@ camera.rotation.order = 'YXZ';
 const EYE_HEIGHT = 1.7;
 camera.position.set(0, EYE_HEIGHT, 0);
 
+// Bloom gives the sun disc and the sharpest specular glints on the glass
+// an actual glow, instead of just being a flat bright patch -- one of
+// the biggest cheap wins for making a render read as "photo" rather
+// than "flat 3D".
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.55, // strength
+  0.4,  // radius
+  0.86  // threshold -- only the brightest pixels (sun, hot glints) bloom
+);
+composer.addPass(bloomPass);
+
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.setSize(window.innerWidth, window.innerHeight);
 });
 
 // ---------------------------------------------------------------------------
@@ -39,6 +58,36 @@ window.addEventListener('resize', () => {
 // ---------------------------------------------------------------------------
 
 const SUN_DIR = new THREE.Vector3(0.35, 0.55, -0.3).normalize();
+
+// Cheap value-noise FBM, shared by the sky's clouds and the cloud bank
+// mesh further down.
+const NOISE_GLSL = `
+  float hash(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
+  }
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float amp = 0.5;
+    for (int i = 0; i < 5; i++) {
+      v += amp * noise(p);
+      p *= 2.02;
+      amp *= 0.5;
+    }
+    return v;
+  }
+`;
 
 function makeSky() {
   const geo = new THREE.SphereGeometry(2000, 48, 32);
@@ -63,31 +112,7 @@ function makeSky() {
       uniform vec3 horizon;
       uniform vec3 sunDir;
 
-      float hash(vec2 p) {
-        p = fract(p * vec2(123.34, 456.21));
-        p += dot(p, p + 45.32);
-        return fract(p.x * p.y);
-      }
-      float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        float a = hash(i);
-        float b = hash(i + vec2(1.0, 0.0));
-        float c = hash(i + vec2(0.0, 1.0));
-        float d = hash(i + vec2(1.0, 1.0));
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
-      }
-      float fbm(vec2 p) {
-        float v = 0.0;
-        float amp = 0.5;
-        for (int i = 0; i < 5; i++) {
-          v += amp * noise(p);
-          p *= 2.02;
-          amp *= 0.5;
-        }
-        return v;
-      }
+      ${NOISE_GLSL}
 
       void main() {
         vec3 dir = normalize(vPos);
@@ -130,7 +155,7 @@ scene.add(sun);
 // A real-time (but one-time-baked, since the sky never changes) cube
 // reflection, instead of a pre-filtered PMREM map -- sharper and higher
 // definition, since the glass is nearly a perfect mirror.
-const cubeRenderTarget = new THREE.WebGLCubeRenderTarget(1024, {
+const cubeRenderTarget = new THREE.WebGLCubeRenderTarget(2048, {
   generateMipmaps: true,
   minFilter: THREE.LinearMipmapLinearFilter,
 });
@@ -234,12 +259,50 @@ const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(FACE_WIDTH, FACE_LENGTH
 facePlane.rotation.x = -Math.PI / 2;
 scene.add(facePlane);
 
+// A soft cloud bank standing in the "behind/down" direction (+Z, away
+// from the autopilot's climb), at a fixed distance that always stays
+// just out of reach. Rather than the endless glass just fading to a
+// flat fog tint, looking back now runs into an actual textured cloud
+// mass -- where the ground theoretically is, swallowed from view.
+const CLOUD_WALL_DISTANCE = 450;
+const cloudWallMaterial = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  uniforms: {
+    cloudColor: { value: new THREE.Color(0xf3f7f8) },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    varying vec2 vUv;
+    uniform vec3 cloudColor;
+    ${NOISE_GLSL}
+    void main() {
+      vec2 p = vUv * vec2(5.0, 4.0);
+      float n = fbm(p);
+      n = smoothstep(0.3, 0.75, n);
+      float edgeFade = smoothstep(0.0, 0.2, vUv.y) * smoothstep(1.0, 0.75, vUv.y);
+      float alpha = n * edgeFade;
+      gl_FragColor = vec4(cloudColor, alpha * 0.92);
+    }
+  `,
+});
+const cloudWall = new THREE.Mesh(new THREE.PlaneGeometry(900, 500), cloudWallMaterial);
+scene.add(cloudWall);
+
 function mod1(x) {
   return x - Math.floor(x);
 }
 
 function updateInfiniteFace() {
   facePlane.position.z = camera.position.z;
+  cloudWall.position.set(0, 20, camera.position.z + CLOUD_WALL_DISTANCE);
   const offsetY = mod1(-camera.position.z / PANE_SIZE);
   windowTexture.offset.y = offsetY;
   windowNormalMap.offset.y = offsetY;
@@ -531,7 +594,7 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   applyMovement(clock.getDelta());
-  renderer.render(scene, camera);
+  composer.render();
 }
 updateInfiniteFace();
 animate();

@@ -23,13 +23,15 @@
 
   <button id="gear" title="settings" aria-label="settings">⚙</button>
 
-  <div id="panel" class="hidden">
+  <div id="panel">
     <div class="row"><span class="label">mode</span><span id="modeVal">auto</span></div>
     <div class="row"><span class="label">credits</span><span id="creditsVal">1000</span></div>
     <div class="row rate-row">
       <span class="label">compute tier</span>
-      <input id="rateSlider" type="range" min="0" max="6" step="1" value="6" />
-      <span id="rateVal">priority</span>
+      <div class="rate-controls">
+        <input id="rateSlider" type="range" min="0" max="6" step="1" value="6" />
+        <span id="rateVal">priority</span>
+      </div>
     </div>
     <div id="freeNotice" class="hidden">out of credits &mdash; dropped to priority until you reload</div>
     <div class="row"><span class="label">local time</span><span id="localClock">&mdash;</span></div>
@@ -44,6 +46,8 @@
   </div>
 
   <div id="flash" class="hidden">your timer went off</div>
+
+  <div id="vignette"></div>
 
   <script type="module" src="main.js"></script>
 </body>

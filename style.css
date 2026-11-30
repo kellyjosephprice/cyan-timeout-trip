@@ -46,40 +46,50 @@ canvas { display: block; }
   position: fixed;
   right: 18px;
   bottom: 60px;
-  width: 250px;
+  width: 270px;
   padding: 12px 14px;
-  background: rgba(4, 8, 9, 0.92);
+  background: rgba(4, 10, 11, 0.22);
   border: 1px solid rgba(140, 200, 210, 0.3);
   font-size: 12.5px;
   z-index: 20;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 0, 0, 0.5);
 }
 #panel.hidden { display: none; }
 
 #panel .row {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   margin-bottom: 8px;
-  gap: 8px;
-  border-bottom: 1px solid rgba(140, 200, 210, 0.12);
+  gap: 2px;
+  border-bottom: 1px solid rgba(140, 200, 210, 0.15);
   padding-bottom: 6px;
 }
 #panel .row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
 #panel .label {
-  opacity: 0.6;
+  opacity: 0.65;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  font-size: 0.92em;
+  font-size: 0.88em;
 }
-#panel .rate-row { flex-wrap: wrap; }
+#panel .rate-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 #panel input[type="range"] {
   flex: 1 1 auto;
-  min-width: 90px;
+  min-width: 0;
   accent-color: #58c3dd;
 }
 #rateVal, #timerVal, #creditsVal, #localClock, #realClock, #modeVal {
   color: #7fe8ff;
+  white-space: nowrap;
+}
+#rateVal {
+  min-width: 5em;
   text-align: right;
+  flex-shrink: 0;
 }
 #creditsVal.low { color: #ff6a5d; animation: pulse 1.6s ease-in-out infinite; }
 
@@ -152,6 +162,14 @@ canvas { display: block; }
   z-index: 40;
 }
 #flash.hidden { display: none; }
+
+#vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.38) 100%);
+}
 
 @keyframes pulse {
   0%, 100% { opacity: 1; }

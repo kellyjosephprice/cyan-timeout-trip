@@ -22,6 +22,13 @@ near-perfect mirror, a sharp, one-time "real" reflection looks better
 than a softened approximation, and costs nothing extra per frame since
 the sky never changes. The window mullions carry a normal map so they
 catch specular light as a beveled frame, not just a flat dark line.
+Bloom post-processing gives the sun and the hottest specular glints an
+actual glow.
+
+Behind you (the "down toward the street" direction) is a soft, textured
+cloud bank, always just out of reach — rather than the endless glass
+corridor just fading to a flat fog color, it visibly runs into cloud
+cover a few hundred meters back, where the ground theoretically is.
 
 ## Controls
 
